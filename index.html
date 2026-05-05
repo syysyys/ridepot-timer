@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ごはんタイマー</title>
+<style>
+  :root {
+    --bg: #fdf6ec;
+    --surface: #fff8f0;
+    --accent: #c8773a;
+    --accent-light: #e8a96a;
+    --accent-pale: #f5dfc0;
+    --text: #2d1f0e;
+    --text-mid: #7a5c3a;
+    --text-light: #b89470;
+    --border: #e8d5b8;
+    --shadow: rgba(100, 60, 20, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+  }
+
+  /* 背景テクスチャ */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      radial-gradient(ellipse at 20% 20%, rgba(200, 119, 58, 0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(200, 119, 58, 0.04) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 390px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ヘッダー */
+  .header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .header-icon {
+    font-size: 36px;
+    margin-bottom: 6px;
+    display: block;
+    animation: steam 3s ease-in-out infinite;
+  }
+
+  @keyframes steam {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .header h1 {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 700;
+    font-size: 22px;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+
+  .header p {
+    font-size: 12px;
+    color: var(--text-light);
+    margin-top: 4px;
+    letter-spacing: 0.03em;
+  }
+
+  /* 現在時刻 */
+  .now-card {
+    background: var(--accent);
+    border-radius: 16px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 16px rgba(200, 119, 58, 0.3);
+  }
+
+  .now-label {
+    font-size: 12px;
+    color: rgba(255,255,255,0.75);
+    letter-spacing: 0.05em;
+    font-weight: 500;
+  }
+
+  .now-time {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* セクションカード */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 12px var(--shadow);
+  }
+
+  .card-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* クイックボタン */
+  .quick-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .quick-btn {
+    background: var(--accent-pale);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 8px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+    text-align: center;
+  }
+
+  .quick-btn:active, .quick-btn.selected {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    transform: scale(0.96);
+  }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .divider-text {
+    font-size: 11px;
+    color: var(--text-light);
+    white-space: nowrap;
+  }
+
+  /* ドラム式ピッカー */
+  .drum-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .drum-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .drum-label {
+    font-size: 11px;
+    color: var(--text-light);
+    font-weight: 500;
+  }
+
+  .drum {
+    position: relative;
+    width: 88px;
+    height: 120px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: transparent;
+    border: 2px solid var(--accent-light);
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .drum:active { cursor: grabbing; }
+
+  /* 選択ハイライト */
+  .drum-highlight {
+    position: absolute;
+    top: 50%;
+    left: 4px; right: 4px;
+    height: 40px;
+    transform: translateY(-50%);
+    background: var(--accent-pale);
+    border-radius: 10px;
+    border: 1.5px solid var(--accent-light);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .drum-inner {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    z-index: 1;
+    will-change: transform;
+  }
+
+  .drum-item {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .drum-sep {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-mid);
+    margin-top: 8px;
+  }
+
+  /* 結果エリア */
+  .result-card {
+    background: linear-gradient(135deg, #2d1f0e 0%, #4a3020 100%);
+    border-radius: 20px;
+    padding: 24px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 24px rgba(45, 31, 14, 0.25);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .result-card::before {
+    content: '🍚';
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    font-size: 40px;
+    opacity: 0.15;
+  }
+
+  .result-empty {
+    text-align: center;
+    color: rgba(255,255,255,0.4);
+    font-size: 14px;
+    padding: 8px 0;
+  }
+
+  .result-main {
+    margin-bottom: 16px;
+  }
+
+  .result-sub-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .result-hours {
+    font-size: 52px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .result-hours span {
+    font-size: 22px;
+    font-weight: 400;
+    color: rgba(255,255,255,0.7);
+    margin-left: 4px;
+  }
+
+  .result-details {
+    border-top: 1px solid rgba(255,255,255,0.1);
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .result-row-label {
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .result-row-value {
+    font-size: 15px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.9);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .result-row-value.accent {
+    color: var(--accent-light);
+  }
+
+  /* タイマーボタン */
+  .timer-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .timer-btn:active {
+    transform: scale(0.97);
+    background: #a85e28;
+  }
+
+  .timer-btn:disabled {
+    background: var(--border);
+    color: var(--text-light);
+    cursor: default;
+  }
+
+  /* 注意書き */
+  .note {
+    font-size: 11px;
+    color: var(--text-light);
+    text-align: center;
+    line-height: 1.7;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <span class="header-icon">🍙</span>
+    <h1>ごはんタイマー</h1>
+    <p>炊き上がり時刻から設定時間を計算します</p>
+  </div>
+
+  <!-- 現在時刻 -->
+  <div class="now-card">
+    <div class="now-label">いまの時刻</div>
+    <div class="now-time" id="nowTime">--:--</div>
+  </div>
+
+  <!-- 炊き上がり時刻選択 -->
+  <div class="card">
+    <div class="card-label">炊き上がり時刻</div>
+
+    <!-- クイックボタン -->
+    <div class="quick-grid" id="quickBtns"></div>
+
+    <div class="divider">
+      <div class="divider-line"></div>
+      <div class="divider-text">または時刻を選ぶ</div>
+      <div class="divider-line"></div>
+    </div>
+
+    <!-- ドラム式ピッカー -->
+    <div class="drum-row">
+      <div class="drum-wrap">
+        <div class="drum-label">時</div>
+        <div class="drum" id="drumH">
+          <div class="drum-highlight"></div>
+          <div class="drum-inner" id="drumHInner"></div>
+        </div>
+      </div>
+      <div class="drum-sep">：</div>
+      <div class="drum-wrap">
+        <div class="drum-label">分</div>
+        <div class="drum" id="drumM">
+          <div class="drum-highlight"></div>
+          <div class="drum-inner" id="drumMInner"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div class="result-card">
+    <div id="resultEmpty" class="result-empty">炊き上がり時刻を選んでください</div>
+    <div id="resultContent" style="display:none">
+      <div class="result-main">
+        <div class="result-sub-label">リデポットの設定</div>
+        <div class="result-hours" id="resultHours">–<span>時間後</span></div>
+      </div>
+      <div class="result-details">
+        <div class="result-row">
+          <span class="result-row-label">炊き始め時刻</span>
+          <span class="result-row-value" id="resultStart">–</span>
+        </div>
+        <div class="result-row">
+          <span class="result-row-label">炊き上がり予定</span>
+          <span class="result-row-value accent" id="resultFinish">–</span>
+        </div>
+        <div class="result-row">
+          <span class="result-row-label">タイマー（炊き始めまで）</span>
+          <span class="result-row-value" id="resultTimer">–</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- タイマーボタン -->
+  <button class="timer-btn" id="timerBtn" disabled onclick="startTimer()">
+    ⏱ タイマーをセットする
+  </button>
+  <div class="note" id="timerNote">炊き上がり時刻を選ぶとタイマーをセットできます</div>
+
+</div>
+
+<script>
+// ===== 定数 =====
+const COOK_MINUTES = 40; // 炊き上がりまでの時間
+
+// ===== クイックボタン =====
+const quickTimes = [
+  { label: '5:30',  h: 5,  m: 30 },
+  { label: '6:00',  h: 6,  m: 0 },
+  { label: '12:00', h: 12, m: 0 },
+  { label: '18:00', h: 18, m: 0 },
+];
+
+const quickGrid = document.getElementById('quickBtns');
+quickTimes.forEach(t => {
+  const btn = document.createElement('button');
+  btn.className = 'quick-btn';
+  btn.textContent = t.label;
+  btn.dataset.h = t.h;
+  btn.dataset.m = t.m;
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    setDrum(t.h, t.m);
+    calculate(t.h, t.m);
+  });
+  quickGrid.appendChild(btn);
+});
+
+// ===== ドラム式ピッカー（無限ループ対応）=====
+const ITEM_H = 40;
+const REPEAT = 5; // 配列を何周分並べるか
+
+const hoursArr = Array.from({ length: 24 }, (_, i) => i);
+const minsArr  = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+let selectedH = 7;
+let selectedM = 0;
+
+function buildLoopDrum(id, items) {
+  const inner = document.getElementById(id);
+  // REPEAT周分並べる
+  for (let r = 0; r < REPEAT; r++) {
+    items.forEach(v => {
+      const el = document.createElement('div');
+      el.className = 'drum-item';
+      el.textContent = String(v).padStart(2, '0');
+      inner.appendChild(el);
+    });
+  }
+  return inner;
+}
+
+const drumHInner = buildLoopDrum('drumHInner', hoursArr);
+const drumMInner = buildLoopDrum('drumMInner', minsArr);
+
+function makeLoopDrum(drumEl, inner, itemsArr, onChange) {
+  const total = itemsArr.length * REPEAT;
+  // 中央の周からスタート
+  const centerOffset = Math.floor(REPEAT / 2) * itemsArr.length;
+  let currentIndex = centerOffset; // グローバルインデックス
+
+  function getTranslate() {
+    const t = inner.style.transform;
+    const m = t.match(/translateY\((-?\d+(?:\.\d+)?)px\)/);
+    return m ? parseFloat(m[1]) : 0;
+  }
+
+  function setIndex(idx, animate) {
+    // 範囲内にクランプ（端1周分は余裕を持たせる）
+    const min = itemsArr.length;
+    const max = itemsArr.length * (REPEAT - 1) - 1;
+    idx = Math.max(min, Math.min(max, idx));
+    currentIndex = idx;
+    if (animate) {
+      inner.style.transition = 'transform 0.2s ease';
+      setTimeout(() => { inner.style.transition = ''; }, 200);
+    } else {
+      inner.style.transition = '';
+    }
+    inner.style.transform = `translateY(${-(idx * ITEM_H)}px)`;
+    onChange(itemsArr[idx % itemsArr.length]);
+  }
+
+  // 初期位置
+  setIndex(centerOffset, false);
+
+  let startY = 0, startTranslate = 0, isDragging = false;
+
+  function onStart(clientY) {
+    isDragging = true;
+    startY = clientY;
+    startTranslate = getTranslate();
+    inner.style.transition = '';
+  }
+
+  function onMove(clientY) {
+    if (!isDragging) return;
+    const dy = clientY - startY;
+    let newY = startTranslate + dy;
+    // 限界を超えないようクランプ
+    const minY = -((itemsArr.length * (REPEAT - 1) - 1) * ITEM_H);
+    const maxY = -(itemsArr.length * ITEM_H);
+    newY = Math.max(minY, Math.min(maxY * -1 / -1, newY));
+    // 実際には制限なしにしてsnap時にクランプ
+    inner.style.transform = `translateY(${newY}px)`;
+  }
+
+  function onEnd() {
+    if (!isDragging) return;
+    isDragging = false;
+    const y = getTranslate();
+    const index = Math.round(-y / ITEM_H);
+    setIndex(index, true);
+  }
+
+  drumEl.addEventListener('touchstart', e => { e.preventDefault(); onStart(e.touches[0].clientY); }, { passive: false });
+  drumEl.addEventListener('touchmove',  e => { e.preventDefault(); onMove(e.touches[0].clientY); },  { passive: false });
+  drumEl.addEventListener('touchend',   onEnd);
+  drumEl.addEventListener('mousedown',  e => onStart(e.clientY));
+  window.addEventListener('mousemove',  e => { if (isDragging) onMove(e.clientY); });
+  window.addEventListener('mouseup',    onEnd);
+
+  return {
+    snapToValue(val) {
+      const localIdx = itemsArr.indexOf(val);
+      if (localIdx < 0) return;
+      setIndex(centerOffset + localIdx - itemsArr.indexOf(itemsArr[centerOffset % itemsArr.length]), true);
+      // シンプルに中央周の該当インデックスへ
+      setIndex(Math.floor(REPEAT / 2) * itemsArr.length + localIdx, false);
+    }
+  };
+}
+
+// ===== 計算 =====
+let timerMinutes = null;
+
+const drumHCtrl = makeLoopDrum(
+  document.getElementById('drumH'), drumHInner, hoursArr,
+  (val) => { selectedH = val; clearQuickBtns(); calculate(selectedH, selectedM); }
+);
+const drumMCtrl = makeLoopDrum(
+  document.getElementById('drumM'), drumMInner, minsArr,
+  (val) => { selectedM = val; clearQuickBtns(); calculate(selectedH, selectedM); }
+);
+
+function setDrum(h, m) {
+  selectedH = h;
+  selectedM = m;
+  drumHCtrl.snapToValue(h);
+  drumMCtrl.snapToValue(m);
+}
+
+function clearQuickBtns() {
+  document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('selected'));
+}
+
+function calculate(finishH, finishM) {
+  const now = new Date();
+  const nowTotal = now.getHours() * 60 + now.getMinutes();
+  const finishTotal = finishH * 60 + finishM;
+
+  // 炊き始め時刻（炊き上がりの40分前）
+  const startTotal = finishTotal - COOK_MINUTES;
+
+  // 今から炊き始めまでの分数
+  let diffMin = startTotal - nowTotal;
+  if (diffMin < 0) diffMin += 24 * 60; // 翌日
+
+  // 1時間単位で切り捨て（間に合う最大の時間数）
+  const hours = Math.floor(diffMin / 60);
+
+  if (hours < 0) {
+    showEmpty();
+    return;
+  }
+
+  // 実際に炊き始まる時刻（hours時間後）
+  const actualStartTotal = nowTotal + hours * 60;
+  const actualStartH = Math.floor(actualStartTotal / 60) % 24;
+  const actualStartM = actualStartTotal % 60;
+
+  // 実際の炊き上がり
+  const actualFinishTotal = actualStartTotal + COOK_MINUTES;
+  const actualFinishH = Math.floor(actualFinishTotal / 60) % 24;
+  const actualFinishM = actualFinishTotal % 60;
+
+  // タイマー（炊き始めまでの残り分数）
+  const remainMin = hours * 60; // 設定時間ちょうど
+
+  timerMinutes = remainMin;
+
+  showResult(hours, actualStartH, actualStartM, actualFinishH, actualFinishM, remainMin);
+}
+
+function showEmpty() {
+  document.getElementById('resultEmpty').style.display = 'block';
+  document.getElementById('resultContent').style.display = 'none';
+  document.getElementById('timerBtn').disabled = true;
+  document.getElementById('timerNote').textContent = '炊き上がり時刻を選ぶとタイマーをセットできます';
+  timerMinutes = null;
+}
+
+function showResult(hours, sh, sm, fh, fm, remainMin) {
+  document.getElementById('resultEmpty').style.display = 'none';
+  document.getElementById('resultContent').style.display = 'block';
+
+  document.getElementById('resultHours').innerHTML = `${hours}<span>時間後</span>`;
+  document.getElementById('resultStart').textContent = `${String(sh).padStart(2,'0')}:${String(sm).padStart(2,'0')}`;
+  document.getElementById('resultFinish').textContent = `${String(fh).padStart(2,'0')}:${String(fm).padStart(2,'0')}`;
+
+  const rh = Math.floor(remainMin / 60);
+  const rm = remainMin % 60;
+  const timerText = rh > 0
+    ? `${rh}時間${rm > 0 ? rm + '分' : ''}`
+    : `${rm}分`;
+  document.getElementById('resultTimer').textContent = timerText;
+
+  const btn = document.getElementById('timerBtn');
+  btn.disabled = remainMin <= 0;
+
+  document.getElementById('timerNote').textContent =
+    `タイマーをセットすると炊き始めのタイミングをお知らせします`;
+}
+
+// ===== タイマー起動 =====
+function startTimer() {
+  if (!timerMinutes || timerMinutes <= 0) return;
+  const sec = timerMinutes * 60;
+  // iPhoneショートカット経由でタイマーをセット
+  const url = `shortcuts://run-shortcut?name=%E3%82%BF%E3%82%A4%E3%83%9E%E3%83%BC%E3%82%BB%E3%83%83%E3%83%88&input=text&text=${sec}`;
+  window.location.href = url;
+
+  // フォールバック：時計アプリのタイマー画面を開く
+  setTimeout(() => {
+    const min = timerMinutes;
+    window.location.href = `clock-timer://`;
+  }, 500);
+}
+
+// ===== 現在時刻の更新 =====
+function updateNow() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  document.getElementById('nowTime').textContent = `${h}:${m}`;
+}
+
+updateNow();
+setInterval(() => {
+  updateNow();
+  // 選択中の時刻があれば再計算（時間経過で変わるため）
+  calculate(selectedH, selectedM);
+}, 30000);
+
+// 初期計算
+calculate(selectedH, selectedM);
+</script>
+</body>
+</html>
